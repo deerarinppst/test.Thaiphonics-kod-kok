@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>เกมส่องกระจก: ฝึกออกเสียง แม่กด & แม่กก</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Sarabun -->
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Canvas Confetti for rewards -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Sarabun', 'sans-serif'],
+                    },
+                    colors: {
+                        kot: {
+                            light: '#E0F2FE',
+                            DEFAULT: '#0284C7',
+                            dark: '#0369A1',
+                        },
+                        kok: {
+                            light: '#FCE7F3',
+                            DEFAULT: '#EC4899',
+                            dark: '#BE185D',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background: linear-gradient(135deg, #F0F9FF 0%, #FAF5FF 50%, #FFF1F2 100%);
+            min-height: 100vh;
+            user-select: none;
+        }
+
+        /* Oval Mirror Frame Effect */
+        .mirror-frame {
+            border: 12px solid #CBD5E1;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1), inset 0 0 15px rgba(255, 255, 255, 0.8);
+            position: relative;
+            overflow: hidden;
+            background: #E2E8F0;
+        }
+
+        .mirror-reflection {
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 50%;
+            height: 100%;
+            background: linear-gradient(to right, rgba(255,255,255,0) 0%, rgba(255,255,255,0.3) 50%, rgba(255,255,255,0) 100%);
+            transform: skewX(-25deg);
+            pointer-events: none;
+            animation: shine 6s infinite;
+        }
+
+        @keyframes shine {
+            0% { left: -100%; }
+            20% { left: 200%; }
+            100% { left: 200%; }
+        }
+
+        /* Pulse animation for mouth guides */
+        .pulse-guide {
+            animation: pulse-glow 2s infinite alternate;
+        }
+
+        @keyframes pulse-glow {
+            0% { transform: scale(1); opacity: 0.8; }
+            100% { transform: scale(1.05); opacity: 1; }
+        }
+
+        /* Flip video horizontally like real mirror */
+        .mirror-video {
+            transform: scaleX(-1);
+        }
+
+        /* Custom Bounce Effect */
+        .bounce-gentle {
+            animation: bounceGentle 2s infinite;
+        }
+
+        @keyframes bounceGentle {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-6px); }
+        }
+
+        /* Hide scrollbars for clean UI */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="text-slate-800 flex flex-col min-h-screen">
+
+    <!-- Header -->
+    <header class="bg-white/80 backdrop-blur-md sticky top-0 z-40 border-b border-slate-200/80 shadow-sm">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center space-x-3">
+                <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-sky-400 to-pink-400 flex items-center justify-center text-white shadow-md text-2xl">
+                    🪞
+                </div>
+                <div>
+                    <h1 class="text-xl md:text-2xl font-bold bg-gradient-to-r from-sky-600 via-purple-600 to-pink-600 bg-clip-text text-transparent">
+                        เกมส่องกระจกฝึกออกเสียง
+                    </h1>
+                    <p class="text-xs md:text-sm text-slate-500 font-medium">
+                        สังเกตปากและลิ้น: <span class="text-sky-600 font-bold">แม่กด (ลิ้นแตะฟัน)</span> vs <span class="text-pink-600 font-bold">แม่กก (อ้าปาก ลิ้นไม่แตะฟัน)</span>
+                    </p>
+                </div>
+            </div>
+
+            <!-- Stars & Score Badge -->
+            <div class="flex items-center space-x-3 bg-amber-50 border border-amber-200 px-4 py-1.5 rounded-full shadow-inner">
+                <i class="fa-solid fa-star text-amber-400 text-xl bounce-gentle"></i>
+                <span class="text-xs text-amber-700 font-semibold">ดาวสะสม:</span>
+                <span id="star-count" class="text-lg font-extrabold text-amber-600">0</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <main class="max-w-6xl mx-auto px-4 py-6 flex-1 flex flex-col w-full">
+        <div class="flex justify-center mb-6">
+            <div class="bg-slate-200/80 p-1.5 rounded-2xl flex space-x-1 sm:space-x-2 max-w-md w-full shadow-inner">
+                <button id="tab-mirror" onclick="switchTab('mirror')" class="tab-btn flex-1 py-2.5 px-3 rounded-xl font-bold text-sm transition-all duration-200 flex items-center justify-center space-x-2 bg-white text-sky-700 shadow-md">
+                    <span>🪞 ห้องส่องกระจก</span>
+                </button>
+                <button id="tab-game" onclick="switchTab('game')" class="tab-btn flex-1 py-2.5 px-3 rounded-xl font-bold text-sm transition-all duration-200 flex items-center justify-center space-x-2 text-slate-600 hover:text-slate-900">
+                    <span>🎮 เกมตอบคำถาม</span>
+                </button>
+                <button id="tab-sort" onclick="switchTab('sort')" class="tab-btn flex-1 py-2.5 px-3 rounded-xl font-bold text-sm transition-all duration-200 flex items-center justify-center space-x-2 text-slate-600 hover:text-slate-900">
+                    <span>📦 เกมแยกหมวด</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- TAB 1: MIRROR & PRACTICE MODE -->
+        <section id="sec-mirror" class="tab-content block space-y-6">
+            
+            <!-- Target Phoneme Rules Banner -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Mae Kot Box -->
+                <div onclick="selectGrammarRule('kot')" id="rule-kot-card" class="cursor-pointer bg-white rounded-2xl p-4 border-2 border-sky-400 shadow-sm hover:shadow-md transition-all flex items-center space-x-4">
+                    <div class="w-14 h-14 rounded-2xl bg-sky-100 border border-sky-300 flex items-center justify-center text-sky-600 text-2xl flex-shrink-0">
+                        🦷
+                    </div>
+                    <div>
+                        <div class="flex items-center space-x-2">
+                            <span class="bg-sky-500 text-white text-xs px-2 py-0.5 rounded-md font-bold">แม่กด</span>
+                            <h3 class="font-bold text-sky-900 text-base">ลิ้นแตะฟันหน้าบน</h3>
+                        </div>
+                        <p class="text-xs text-slate-600 mt-1">
+                            ปลายลิ้นจะยกขึ้นไป **แตะหลังฟันหน้า** ปิดลมสนิทตอนออกเสียงท้าย เช่น <span class="font-bold text-sky-600">มด, เป็ด, มีด</span>
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Mae Kok Box -->
+                <div onclick="selectGrammarRule('kok')" id="rule-kok-card" class="cursor-pointer bg-white rounded-2xl p-4 border-2 border-pink-300 shadow-sm hover:shadow-md transition-all flex items-center space-x-4">
+                    <div class="w-14 h-14 rounded-2xl bg-pink-100 border border-pink-300 flex items-center justify-center text-pink-600 text-2xl flex-shrink-0">
+                        👄
+                    </div>
+                    <div>
+                        <div class="flex items-center space-x-2">
+                            <span class="bg-pink-500 text-white text-xs px-2 py-0.5 rounded-md font-bold">แม่กก</span>
+                            <h3 class="font-bold text-pink-900 text-base">อ้าปากเล็กน้อย ลิ้นไม่แตะฟัน</h3>
+                        </div>
+                        <p class="text-xs text-slate-600 mt-1">
+                            เผยอปากเล็กน้อย โคนลิ้นยกขึ้นกั้นลม **ปลายลิ้นไม่แตะฟันหน้า** เช่น <span class="font-bold text-pink-600">นก, ปาก, ผัก</span>
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mirror Workstation Layout -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                
+                <!-- Left/Center: Mirror Viewport -->
+                <div class="lg:col-span-7 bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80 flex flex-col items-center">
+                    <div class="w-full flex items-center justify-between mb-3 px-2">
+                        <div class="flex items-center space-x-2">
+                            <i class="fa-solid fa-camera text-slate-400"></i>
+                            <span class="text-sm font-bold text-slate-700">กระจกเงาส่องปากของน้อง</span>
+                        </div>
+                        <button id="webcam-btn" onclick="toggleWebcam()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-3 py-1.5 rounded-xl transition flex items-center space-x-1.5 border border-slate-300">
+                            <i class="fa-solid fa-video"></i>
+                            <span id="webcam-btn-text">เปิดกล้องเว็บแคม</span>
+                        </button>
+                    </div>
+
+                    <!-- Mirror Container Frame -->
+                    <div class="relative w-full aspect-[4/3] max-w-md mirror-frame rounded-full flex items-center justify-center my-2 shadow-inner">
+                        <div class="mirror-reflection"></div>
+                        
+                        <!-- Video Feed (When active) -->
+                        <video id="webcam-feed" autoplay playsinline class="mirror-video absolute inset-0 w-full h-full object-cover hidden rounded-full"></video>
+
+                        <!-- Avatar Mirror Placeholder (Default when no video) -->
+                        <div id="mirror-avatar-placeholder" class="flex flex-col items-center justify-center p-6 text-center space-y-3">
+                            <div id="mascot-face" class="w-32 h-32 bg-amber-100 border-4 border-amber-300 rounded-full flex items-center justify-center relative shadow-md">
+                                <!-- Mascot Face Graphics -->
+                                <div class="absolute top-8 left-7 w-3 h-3 bg-slate-800 rounded-full"></div>
+                                <div class="absolute top-8 right-7 w-3 h-3 bg-slate-800 rounded-full"></div>
+                                <div class="absolute top-6 left-5 w-4 h-2 bg-pink-300 rounded-full opacity-60"></div>
+                                <div class="absolute top-6 right-5 w-4 h-2 bg-pink-300 rounded-full opacity-60"></div>
+                                
+                                <!-- Dynamic Tongue/Mouth Graphics on Mascot -->
+                                <div id="mascot-mouth" class="w-12 h-8 bg-rose-700 rounded-b-full border-2 border-slate-800 relative overflow-hidden mt-6 transition-all duration-300">
+                                    <div id="mascot-tongue" class="absolute bottom-0 left-1/2 -translate-x-1/2 w-8 h-5 bg-pink-400 rounded-t-full border border-pink-600 transition-all duration-300"></div>
+                                </div>
+                            </div>
+                            <span class="text-xs text-slate-500 font-semibold bg-white/80 px-3 py-1 rounded-full border border-slate-200">
+                                Look in a mirror or click "เปิดกล้อง" above
+                            </span>
+                        </div>
+
+                        <!-- Target Visual Overlay Guide -->
+                        <div id="overlay-guide" class="absolute inset-0 pointer-events-none flex flex-col items-center justify-center border-4 border-dashed border-sky-400/60 rounded-full m-6">
+                            <div class="bg-white/90 backdrop-blur-sm border border-sky-300 px-3 py-1 rounded-full text-xs font-bold text-sky-700 shadow-sm mb-auto mt-4">
+                                <span id="guide-overlay-label">แม่กด: ส่องดูปลายลิ้นแตะฟันหน้า</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Quick Word Selector Ribbon -->
+                    <div class="w-full mt-4">
+                        <p class="text-xs font-bold text-slate-400 mb-2 uppercase tracking-wider text-center">เลือกคำเพื่อลองออกเสียงและส่องกระจก</p>
+                        <div id="practice-words-container" class="flex space-x-2 overflow-x-auto pb-2 no-scrollbar px-1 justify-center">
+                            <!-- Injected dynamically by JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: Anatomical Mouth/Tongue Diagram Guide -->
+                <div class="lg:col-span-5 bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+                            <h3 class="font-bold text-slate-800 text-base flex items-center space-x-2">
+                                <span>🗣️ รูปแสดงตำแหน่งลิ้นและช่องปาก</span>
+                            </h3>
+                            <span id="diagram-badge" class="bg-sky-100 text-sky-700 font-bold text-xs px-2.5 py-1 rounded-lg">แม่กด</span>
+                        </div>
+
+                        <!-- Interactive SVG Diagram of Mouth Cutaway -->
+                        <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/70 flex flex-col items-center relative">
+                            <svg id="mouth-svg-diagram" viewBox="0 0 300 240" class="w-full h-48 max-w-[260px]">
+                                <!-- Upper Jaw & Nose Outline -->
+                                <path d="M 40 80 Q 90 20, 180 30 Q 240 40, 250 100 Q 250 140, 230 150" stroke="#94A3B8" stroke-width="4" fill="none" stroke-linecap="round"/>
+                                
+                                <!-- Palate / Roof of mouth -->
+                                <path d="M 120 70 Q 180 65, 230 110" stroke="#64748B" stroke-width="6" fill="none"/>
+                                
+                                <!-- Upper Front Teeth (Teeth highlight) -->
+                                <rect x="110" y="68" width="16" height="22" rx="3" fill="#FFFFFF" stroke="#475569" stroke-width="2.5"/>
+                                <rect x="127" y="70" width="14" height="20" rx="3" fill="#F8FAFC" stroke="#475569" stroke-width="2"/>
+
+                                <!-- Lower Front Teeth -->
+                                <rect x="112" y="125" width="14" height="18" rx="3" fill="#FFFFFF" stroke="#475569" stroke-width="2.5"/>
+
+                                <!-- Tongue (Dynamic Path modified by JS) -->
+                                <path id="svg-tongue" d="M 180 170 Q 150 160, 126 90 Q 150 120, 220 160 Z" fill="#F472B6" stroke="#DB2777" stroke-width="3"/>
+
+                                <!-- Touch Point Highlight Circle -->
+                                <circle id="svg-touch-point" cx="120" cy="85" r="10" fill="#0284C7" class="pulse-guide opacity-90"/>
+                                <circle id="svg-touch-inner" cx="120" cy="85" r="4" fill="#FFFFFF"/>
+
+                                <!-- Mouth Lips outline -->
+                                <path d="M 80 65 Q 105 60, 110 68" stroke="#E11D48" stroke-width="5" stroke-linecap="round" fill="none"/>
+                                <path d="M 85 130 Q 105 135, 112 127" stroke="#E11D48" stroke-width="5" stroke-linecap="round" fill="none"/>
+                            </svg>
+
+                            <!-- Explanatory Label -->
+                            <div id="diagram-description" class="mt-3 text-center bg-white p-3 rounded-xl border border-slate-200 shadow-sm w-full">
+                                <p class="text-xs font-bold text-sky-700">📌 ตำแหน่งแม่กด (ลิ้นแตะฟัน):</p>
+                                <p class="text-xs text-slate-600 mt-0.5">ปลายลิ้นยกสูงขึ้นไป **แตะที่หลังฟันหน้าบน** อย่างชัดเจน</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Step-by-Step Checklist for Child -->
+                    <div class="mt-4 bg-amber-50/70 border border-amber-200/80 rounded-2xl p-4">
+                        <h4 class="text-xs font-bold text-amber-900 uppercase tracking-wider mb-2 flex items-center space-x-1.5">
+                            <i class="fa-solid fa-list-check text-amber-600"></i>
+                            <span>ขั้นตอนฝึกส่องกระจก</span>
+                        </h4>
+                        <ul class="text-xs text-amber-900 space-y-1.5 font-medium">
+                            <li class="flex items-start space-x-2">
+                                <span class="bg-amber-200 text-amber-800 rounded-full w-4 h-4 flex items-center justify-center text-[10px] font-bold mt-0.5 flex-shrink-0">1</span>
+                                <span>พูดคำว่า <strong id="step-word-text" class="text-amber-700 font-extrabold text-sm">"มด"</strong> ช้าๆ</span>
+                            </li>
+                            <li class="flex items-start space-x-2">
+                                <span class="bg-amber-200 text-amber-800 rounded-full w-4 h-4 flex items-center justify-center text-[10px] font-bold mt-0.5 flex-shrink-0">2</span>
+                                <span id="step-instruction-text">สังเกตว่าปลายลิ้นแตะหลังฟันหน้าบนหรือไม่</span>
+                            </li>
+                            <li class="flex items-start space-x-2">
+                                <span class="bg-amber-200 text-amber-800 rounded-full w-4 h-4 flex items-center justify-center text-[10px] font-bold mt-0.5 flex-shrink-0">3</span>
+                                <span>ถ้าทำได้ถูกต้อง ให้กดปุ่มรับดาวข้างล่าง!</span>
+                            </li>
+                        </ul>
+
+                        <button onclick="awardPracticeStar()" class="mt-3 w-full py-2.5 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-white font-bold rounded-xl shadow-md transition active:scale-95 flex items-center justify-center space-x-2 text-sm">
+                            <i class="fa-solid fa-star text-amber-100"></i>
+                            <span>ส่องกระจกแล้ว ปากตรงเป๊ะ! (+1 ดาว)</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 2: INTERACTIVE QUIZ GAME -->
+        <section id="sec-game" class="tab-content hidden space-y-6">
+            <div class="max-w-2xl mx-auto bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-slate-200 text-center">
+                
+                <!-- Level Indicator & Progress -->
+                <div class="flex items-center justify-between mb-4">
+                    <span id="quiz-progress-text" class="text-xs font-bold text-slate-400 uppercase tracking-wider">คำถามที่ 1 จาก 8</span>
+                    <span class="text-xs bg-purple-100 text-purple-700 font-bold px-3 py-1 rounded-full">ทายตำแหน่งลิ้น</span>
+                </div>
+
+                <!-- Quiz Card Box -->
+                <div class="bg-gradient-to-b from-slate-50 to-purple-50/30 rounded-2xl p-6 border border-slate-200/80 mb-6 flex flex-col items-center relative">
+                    <div id="quiz-emoji" class="text-7xl mb-3 drop-shadow-sm transform hover:scale-110 transition duration-300">
+                        🦆
+                    </div>
+                    <h2 id="quiz-word" class="text-4xl font-extrabold text-slate-800 mb-2">
+                        เป็ด
+                    </h2>
+                    <p class="text-sm text-slate-500 font-medium">
+                        เวลาพูดคำว่า "<span id="quiz-word-sub" class="font-bold text-slate-700">เป็ด</span>" ลิ้นของน้องอยู่ที่ไหน?
+                    </p>
+                </div>
+
+                <!-- Choice Buttons -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <!-- Option A: Mae Kot -->
+                    <button onclick="submitQuizAnswer('kot')" class="quiz-choice-btn group p-5 bg-sky-50 hover:bg-sky-100 border-2 border-sky-300 rounded-2xl transition duration-200 flex flex-col items-center text-center space-y-2 relative overflow-hidden active:scale-95">
+                        <div class="w-12 h-12 rounded-full bg-sky-400 text-white flex items-center justify-center text-2xl shadow-md group-hover:scale-110 transition">
+                            🦷
+                        </div>
+                        <span class="font-extrabold text-sky-900 text-base">แม่กด</span>
+                        <span class="text-xs text-sky-700 font-medium bg-white/80 px-3 py-1 rounded-full border border-sky-200">
+                            ลิ้นแตะฟันหน้าบน
+                        </span>
+                    </button>
+
+                    <!-- Option B: Mae Kok -->
+                    <button onclick="submitQuizAnswer('kok')" class="quiz-choice-btn group p-5 bg-pink-50 hover:bg-pink-100 border-2 border-pink-300 rounded-2xl transition duration-200 flex flex-col items-center text-center space-y-2 relative overflow-hidden active:scale-95">
+                        <div class="w-12 h-12 rounded-full bg-pink-400 text-white flex items-center justify-center text-2xl shadow-md group-hover:scale-110 transition">
+                            👄
+                        </div>
+                        <span class="font-extrabold text-pink-900 text-base">แม่กก</span>
+                        <span class="text-xs text-pink-700 font-medium bg-white/80 px-3 py-1 rounded-full border border-pink-200">
+                            อ้าปากเล็กน้อย ลิ้นไม่แตะฟัน
+                        </span>
+                    </button>
+                </div>
+
+                <!-- Quiz Feedback Box -->
+                <div id="quiz-feedback" class="mt-6 p-4 rounded-2xl hidden transition-all">
+                    <!-- Dynamic feedback content -->
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 3: CATEGORY SORTING GAME -->
+        <section id="sec-sort" class="tab-content hidden space-y-6">
+            <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200">
+                <div class="text-center max-w-lg mx-auto mb-6">
+                    <h2 class="text-xl font-bold text-slate-800">📦 เกมแยกกระปุกแม่กด & แม่กก</h2>
+                    <p class="text-xs text-slate-500 mt-1 font-medium">กดเลือกคำศัพท์ แล้วเลือกว่าจะหยอดลงกระจกใบไหนให้ถูกต้อง!</p>
+                </div>
+
+                <!-- Word pool to sort -->
+                <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 mb-6">
+                    <p class="text-xs font-bold text-slate-400 uppercase tracking-wider text-center mb-3">คำศัพท์ที่รอการจัดหมวดหมู่</p>
+                    <div id="sorting-pool" class="flex flex-wrap justify-center gap-3 min-h-[70px] items-center">
+                        <!-- Sorting item cards injected here -->
+                    </div>
+                </div>
+
+                <!-- Drop Target Containers -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    
+                    <!-- Kot Target Box -->
+                    <div id="box-kot" onclick="sortCurrentCardTo('kot')" class="border-3 border-dashed border-sky-400 bg-sky-50/50 rounded-3xl p-5 min-h-[220px] flex flex-col items-center transition hover:bg-sky-50 cursor-pointer relative">
+                        <div class="bg-sky-500 text-white font-extrabold text-sm px-4 py-1.5 rounded-full shadow-sm mb-3 flex items-center space-x-2">
+                            <span>🦷 แม่กด (ลิ้นแตะฟัน)</span>
+                        </div>
+                        <p class="text-xs text-sky-600 font-medium mb-3">คลิกเลือกคำข้างบน แล้วกดกล่องนี้</p>
+                        <div id="kot-items-container" class="w-full flex flex-wrap gap-2 justify-center">
+                            <!-- Items sorted here -->
+                        </div>
+                    </div>
+
+                    <!-- Kok Target Box -->
+                    <div id="box-kok" onclick="sortCurrentCardTo('kok')" class="border-3 border-dashed border-pink-400 bg-pink-50/50 rounded-3xl p-5 min-h-[220px] flex flex-col items-center transition hover:bg-pink-50 cursor-pointer relative">
+                        <div class="bg-pink-500 text-white font-extrabold text-sm px-4 py-1.5 rounded-full shadow-sm mb-3 flex items-center space-x-2">
+                            <span>👄 แม่กก (ลิ้นไม่แตะฟัน)</span>
+                        </div>
+                        <p class="text-xs text-pink-600 font-medium mb-3">คลิกเลือกคำข้างบน แล้วกดกล่องนี้</p>
+                        <div id="kok-items-container" class="w-full flex flex-wrap gap-2 justify-center">
+                            <!-- Items sorted here -->
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Reset button -->
+                <div class="mt-6 flex justify-center">
+                    <button onclick="initSortingGame()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold px-4 py-2 rounded-xl transition border border-slate-300">
+                        🔄 เริ่มเล่นจัดหมวดใหม่
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-4 mt-auto">
+        <div class="max-w-6xl mx-auto px-4 text-center text-xs text-slate-400">
+            <p>สื่อการสอนฝึกทักษะการออกเสียงพยัญชนะท้ายภาษาไทย (แม่กด & แม่กก)</p>
+            <p class="mt-0.5">เน้นการสังเกตตำแหน่งริมฝีปากและลิ้นผ่านกระจกเงา</p>
+        </div>
+    </footer>
+
+    <script>
+        /* Word Database with icons and phonetic category */
+        const WORDS_DATABASE = [
+            // แม่กด (ลิ้นแตะฟัน)
+            { id: 1, word: 'มด', emoji: '🐜', category: 'kot', hint: 'ลิ้นแตะฟันหน้าบน' },
+            { id: 2, word: 'เป็ด', emoji: '🦆', category: 'kot', hint: 'ลิ้นแตะฟันหน้าบน' },
+            { id: 3, word: 'มีด', emoji: '🔪', category: 'kot', hint: 'ลิ้นแตะฟันหน้าบน' },
+            { id: 4, word: 'ถาด', emoji: '🍽️', category: 'kot', hint: 'ลิ้นแตะฟันหน้าบน' },
+            { id: 5, word: 'ขวด', emoji: '🍾', category: 'kot', hint: 'ลิ้นแตะฟันหน้าบน' },
+            { id: 6, word: 'พัด', emoji: '🪭', category: 'kot', hint: 'ลิ้นแตะฟันหน้าบน' },
+
+            // แม่กก (อ้าปากเล็กน้อย ลิ้นไม่แตะฟัน)
+            { id: 7, word: 'นก', emoji: '🐦', category: 'kok', hint: 'อ้าปากเล็กน้อย ลิ้นไม่แตะฟัน' },
+            { id: 8, word: 'ปาก', emoji: '👄', category: 'kok', hint: 'อ้าปากเล็กน้อย ลิ้นไม่แตะฟัน' },
+            { id: 9, word: 'ผัก', emoji: '🥬', category: 'kok', hint: 'อ้าปากเล็กน้อย ลิ้นไม่แตะฟัน' },
+            { id: 10, word: 'ลูก', emoji: '👶', category: 'kok', hint: 'อ้าปากเล็กน้อย ลิ้นไม่แตะฟัน' },
+            { id: 11, word: 'หมวก', emoji: '🧢', category: 'kok', hint: 'อ้าปากเล็กน้อย ลิ้นไม่แตะฟัน' },
+            { id: 12, word: 'พริก', emoji: '🌶️', category: 'kok', hint: 'อ้าปากเล็กน้อย ลิ้นไม่แตะฟัน' }
+        ];
+
+        /* Application State */
+        let stars = 0;
+        let activeTab = 'mirror';
+        let currentSelectedWord = WORDS_DATABASE[0];
+        let currentRule = 'kot'; // 'kot' or 'kok'
+        let webcamStream = null;
+        let isWebcamOn = false;
+
+        /* Quiz Game State */
+        let quizIndex = 0;
+        let quizQuestions = [];
+
+        /* Sorting Game State */
+        let sortingSelectedItemId = null;
+        let sortingItems = [];
+
+        // Pure chime sound effect using Web Audio API (No audio files, No speech synth)
+        function playChimeSound(type = 'success') {
+            try {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (!AudioContext) return;
+                const ctx = new AudioContext();
+                
+                if (type === 'success') {
+                    // Happy synth chord chime (C5 -> E5 -> G5)
+                    const freqs = [523.25, 659.25, 783.99];
+                    freqs.forEach((freq, i) => {
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.08);
+                        gain.gain.setValueAtTime(0.15, ctx.currentTime + i * 0.08);
+                        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.08 + 0.3);
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(ctx.currentTime + i * 0.08);
+                        osc.stop(ctx.currentTime + i * 0.08 + 0.35);
+                    });
+                } else if (type === 'star') {
+                    // Star pickup sound
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(880, ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(1760, ctx.currentTime + 0.2);
+                    gain.gain.setValueAtTime(0.2, ctx.currentTime);
+                    gain.gain.linearRampToValueAtTime(0.01, ctx.currentTime + 0.25);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.25);
+                } else if (type === 'wrong') {
+                    // Gentle low bonk sound
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(220, ctx.currentTime);
+                    osc.frequency.linearRampToValueAtTime(150, ctx.currentTime + 0.2);
+                    gain.gain.setValueAtTime(0.2, ctx.currentTime);
+                    gain.gain.linearRampToValueAtTime(0.01, ctx.currentTime + 0.2);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.2);
+                }
+            } catch (e) {
+                // Audio context block fallback
+            }
+        }
+
+        window.onload = function() {
+            renderPracticeWords();
+            updateMirrorView(WORDS_DATABASE[0]);
+            initQuizGame();
+            initSortingGame();
+        };
+
+        function switchTab(tab) {
+            activeTab = tab;
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('bg-white', 'text-sky-700', 'shadow-md');
+                btn.classList.add('text-slate-600');
+            });
+
+            document.querySelectorAll('.tab-content').forEach(sec => sec.classList.add('hidden'));
+
+            const targetBtn = document.getElementById(`tab-${tab}`);
+            const targetSec = document.getElementById(`sec-${tab}`);
+
+            if (targetBtn && targetSec) {
+                targetBtn.classList.add('bg-white', 'text-sky-700', 'shadow-md');
+                targetBtn.classList.remove('text-slate-600');
+                targetSec.classList.remove('hidden');
+            }
+        }
+
+        function renderPracticeWords() {
+            const container = document.getElementById('practice-words-container');
+            container.innerHTML = '';
+
+            WORDS_DATABASE.forEach(item => {
+                const btn = document.createElement('button');
+                const isKot = item.category === 'kot';
+                btn.className = `px-3.5 py-2 rounded-2xl border text-xs font-bold transition flex items-center space-x-1.5 flex-shrink-0 ${
+                    item.id === currentSelectedWord.id 
+                    ? (isKot ? 'bg-sky-500 text-white border-sky-600 shadow-md scale-105' : 'bg-pink-500 text-white border-pink-600 shadow-md scale-105')
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                }`;
+                btn.onclick = () => selectPracticeWord(item);
+                btn.innerHTML = `<span>${item.emoji}</span><span>${item.word}</span>`;
+                container.appendChild(btn);
+            });
+        }
+
+        function selectPracticeWord(wordObj) {
+            currentSelectedWord = wordObj;
+            renderPracticeWords();
+            updateMirrorView(wordObj);
+        }
+
+        function selectGrammarRule(rule) {
+            const firstOfCategory = WORDS_DATABASE.find(w => w.category === rule);
+            if (firstOfCategory) {
+                selectPracticeWord(firstOfCategory);
+            }
+        }
+
+        function updateMirrorView(wordObj) {
+            currentRule = wordObj.category;
+            
+            // Update UI elements
+            document.getElementById('step-word-text').textContent = `"${wordObj.word}"`;
+            
+            const diagramBadge = document.getElementById('diagram-badge');
+            const diagramDesc = document.getElementById('diagram-description');
+            const overlayLabel = document.getElementById('guide-overlay-label');
+            const stepInstruction = document.getElementById('step-instruction-text');
+
+            const svgTongue = document.getElementById('svg-tongue');
+            const svgTouchPoint = document.getElementById('svg-touch-point');
+            const svgTouchInner = document.getElementById('svg-touch-inner');
+
+            const mascotMouth = document.getElementById('mascot-mouth');
+            const mascotTongue = document.getElementById('mascot-tongue');
+
+            if (currentRule === 'kot') {
+                // แม่กด: Tongue touching front teeth
+                diagramBadge.textContent = 'แม่กด';
+                diagramBadge.className = 'bg-sky-100 text-sky-700 font-bold text-xs px-2.5 py-1 rounded-lg';
+                
+                diagramDesc.innerHTML = `
+                    <p class="text-xs font-bold text-sky-700">📌 ตำแหน่งแม่กด (ลิ้นแตะฟัน):</p>
+                    <p class="text-xs text-slate-600 mt-0.5">ปลายลิ้นยกสูงขึ้นไป **แตะที่หลังฟันหน้าบน** ปิดช่องลมเต็มที่</p>
+                `;
+
+                overlayLabel.textContent = `แม่กด (${wordObj.word}): ส่องดูปลายลิ้นแตะหลังฟันหน้า`;
+                overlayLabel.parentElement.className = "bg-white/90 backdrop-blur-sm border border-sky-300 px-3 py-1 rounded-full text-xs font-bold text-sky-700 shadow-sm mb-auto mt-4";
+                stepInstruction.textContent = 'ส่องกระจกดูว่าปลายลิ้นยกขึ้นไปแตะหลังฟันหน้าบนจริงหรือไม่';
+
+                // SVG Tongue path for Mae Kot (Tongue tip pointing up touching teeth at 126, 90)
+                svgTongue.setAttribute('d', 'M 180 170 Q 150 160, 124 88 Q 148 115, 220 160 Z');
+                svgTouchPoint.setAttribute('cx', '124');
+                svgTouchPoint.setAttribute('cy', '85');
+                svgTouchPoint.setAttribute('fill', '#0284C7');
+                svgTouchInner.setAttribute('cx', '124');
+                svgTouchInner.setAttribute('cy', '85');
+                svgTouchPoint.style.display = 'block';
+                svgTouchInner.style.display = 'block';
+
+                // Mascot face adjustment
+                mascotMouth.className = 'w-12 h-6 bg-rose-700 rounded-b-full border-2 border-slate-800 relative overflow-hidden mt-6 transition-all duration-300';
+                mascotTongue.className = 'absolute top-0 left-1/2 -translate-x-1/2 w-8 h-4 bg-pink-400 rounded-b-full border border-pink-600 transition-all duration-300';
+
+                // Rule card active styles
+                document.getElementById('rule-kot-card').classList.add('ring-2', 'ring-sky-400');
+                document.getElementById('rule-kok-card').classList.remove('ring-2', 'ring-pink-400');
+
+            } else {
+                // แม่กก: Slight mouth open, tongue low front, back raised
+                diagramBadge.textContent = 'แม่กก';
+                diagramBadge.className = 'bg-pink-100 text-pink-700 font-bold text-xs px-2.5 py-1 rounded-lg';
+
+                diagramDesc.innerHTML = `
+                    <p class="text-xs font-bold text-pink-700">📌 ตำแหน่งแม่กก (ลิ้นไม่แตะฟัน):</p>
+                    <p class="text-xs text-slate-600 mt-0.5">อ้าปากเล็กน้อย โคนลิ้นยกขึ้นด้านหลัง **ปลายลิ้นวางต่ำ ไม่แตะฟันหน้า**</p>
+                `;
+
+                overlayLabel.textContent = `แม่กก (${wordObj.word}): อ้าปากเล็กน้อย ปลายลิ้นห่างจากฟัน`;
+                overlayLabel.parentElement.className = "bg-white/90 backdrop-blur-sm border border-pink-300 px-3 py-1 rounded-full text-xs font-bold text-pink-700 shadow-sm mb-auto mt-4";
+                stepInstruction.textContent = 'ส่องกระจกดูว่าอ้าปากเล็กน้อย และปลายลิ้นไม่แตะฟันหน้า';
+
+                // SVG Tongue path for Mae Kok (Tongue resting lower at front, hump at back)
+                svgTongue.setAttribute('d', 'M 180 170 Q 180 100, 130 145 Q 160 165, 220 160 Z');
+                svgTouchPoint.style.display = 'none';
+                svgTouchInner.style.display = 'none';
+
+                // Mascot face adjustment
+                mascotMouth.className = 'w-12 h-9 bg-rose-700 rounded-b-full border-2 border-slate-800 relative overflow-hidden mt-6 transition-all duration-300';
+                mascotTongue.className = 'absolute bottom-0 left-1/2 -translate-x-1/2 w-8 h-3 bg-pink-400 rounded-t-full border border-pink-600 transition-all duration-300';
+
+                // Rule card active styles
+                document.getElementById('rule-kok-card').classList.add('ring-2', 'ring-pink-400');
+                document.getElementById('rule-kot-card').classList.remove('ring-2', 'ring-sky-400');
+            }
+        }
+
+        async function toggleWebcam() {
+            const videoElem = document.getElementById('webcam-feed');
+            const placeholder = document.getElementById('mirror-avatar-placeholder');
+            const btnText = document.getElementById('webcam-btn-text');
+
+            if (!isWebcamOn) {
+                try {
+                    webcamStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
+                    videoElem.srcObject = webcamStream;
+                    videoElem.classList.remove('hidden');
+                    placeholder.classList.add('hidden');
+                    btnText.textContent = 'ปิดกล้อง';
+                    isWebcamOn = true;
+                } catch (err) {
+                    alert('ไม่สามารถเปิดกล้องได้ โปรดตรวจสอบการอนุญาตใช้งานกล้อง หรือใช้หุ่นส่องกระจกจำลองแทนได้ครับ');
+                }
+            } else {
+                if (webcamStream) {
+                    webcamStream.getTracks().forEach(track => track.stop());
+                }
+                videoElem.classList.add('hidden');
+                placeholder.classList.remove('hidden');
+                btnText.textContent = 'เปิดกล้องเว็บแคม';
+                isWebcamOn = false;
+            }
+        }
+
+        function awardPracticeStar() {
+            stars += 1;
+            document.getElementById('star-count').textContent = stars;
+            playChimeSound('star');
+            confetti({
+                particleCount: 40,
+                spread: 60,
+                origin: { y: 0.7 }
+            });
+        }
+
+        function initQuizGame() {
+            // Shuffle words for quiz
+            quizQuestions = [...WORDS_DATABASE].sort(() => Math.random() - 0.5);
+            quizIndex = 0;
+            renderQuizQuestion();
+        }
+
+        function renderQuizQuestion() {
+            const q = quizQuestions[quizIndex];
+            document.getElementById('quiz-progress-text').textContent = `คำถามที่ ${quizIndex + 1} จาก ${quizQuestions.length}`;
+            document.getElementById('quiz-emoji').textContent = q.emoji;
+            document.getElementById('quiz-word').textContent = q.word;
+            document.getElementById('quiz-word-sub').textContent = q.word;
+
+            const feedback = document.getElementById('quiz-feedback');
+            feedback.className = 'mt-6 p-4 rounded-2xl hidden transition-all';
+            feedback.innerHTML = '';
+        }
+
+        function submitQuizAnswer(chosenCategory) {
+            const q = quizQuestions[quizIndex];
+            const feedback = document.getElementById('quiz-feedback');
+            feedback.classList.remove('hidden');
+
+            if (chosenCategory === q.category) {
+                // Correct!
+                playChimeSound('success');
+                stars += 2;
+                document.getElementById('star-count').textContent = stars;
+
+                feedback.className = 'mt-6 p-4 rounded-2xl bg-emerald-50 border border-emerald-300 text-emerald-800 text-sm font-bold block animate-bounce-short';
+                feedback.innerHTML = `
+                    <div class="flex items-center justify-center space-x-2">
+                        <span class="text-xl">🎉</span>
+                        <span>ถูกต้องแล้วเก่งมาก! คำว่า "${q.word}" เป็น ${q.category === 'kot' ? 'แม่กด (ลิ้นแตะฟัน)' : 'แม่กก (ลิ้นไม่แตะฟัน)'} (+2 ดาว)</span>
+                    </div>
+                `;
+
+                confetti({ particleCount: 30, spread: 50, origin: { y: 0.6 } });
+
+                setTimeout(() => {
+                    quizIndex = (quizIndex + 1) % quizQuestions.length;
+                    renderQuizQuestion();
+                }, 1800);
+
+            } else {
+                // Incorrect
+                playChimeSound('wrong');
+                feedback.className = 'mt-6 p-4 rounded-2xl bg-rose-50 border border-rose-300 text-rose-800 text-sm font-bold block';
+                feedback.innerHTML = `
+                    <div class="flex items-center justify-center space-x-2">
+                        <span class="text-xl">💡</span>
+                        <span>ลองส่องกระจกอีกทีนะ! คำว่า "${q.word}" คือ ${q.category === 'kot' ? 'แม่กด (ลิ้นแตะฟัน)' : 'แม่กก (อ้าปาก ลิ้นไม่แตะฟัน)'}</span>
+                    </div>
+                `;
+            }
+        }
+
+        function initSortingGame() {
+            sortingItems = [...WORDS_DATABASE].map(w => ({ ...w, currentContainer: 'pool' }));
+            sortingSelectedItemId = null;
+            renderSortingUI();
+        }
+
+        function renderSortingUI() {
+            const poolContainer = document.getElementById('sorting-pool');
+            const kotContainer = document.getElementById('kot-items-container');
+            const kokContainer = document.getElementById('kok-items-container');
+
+            poolContainer.innerHTML = '';
+            kotContainer.innerHTML = '';
+            kokContainer.innerHTML = '';
+
+            const unassigned = sortingItems.filter(i => i.currentContainer === 'pool');
+            if (unassigned.length === 0) {
+                poolContainer.innerHTML = `<span class="text-xs font-bold text-emerald-600 bg-emerald-100 px-4 py-2 rounded-full">🎉 ยอดเยี่ยมมาก! แยกหมวดหมู่ครบทุกคำแล้ว!</span>`;
+            }
+
+            sortingItems.forEach(item => {
+                const isSelected = item.id === sortingSelectedItemId;
+                const card = document.createElement('div');
+                card.className = `cursor-pointer px-3 py-2 rounded-xl text-xs font-bold border transition flex items-center space-x-1.5 ${
+                    isSelected 
+                    ? 'bg-amber-400 text-slate-900 border-amber-500 shadow-md scale-105 ring-2 ring-amber-300' 
+                    : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'
+                }`;
+                card.onclick = (e) => {
+                    e.stopPropagation();
+                    if (item.currentContainer === 'pool') {
+                        sortingSelectedItemId = item.id;
+                        renderSortingUI();
+                    }
+                };
+                card.innerHTML = `<span>${item.emoji}</span><span>${item.word}</span>`;
+
+                if (item.currentContainer === 'pool') {
+                    poolContainer.appendChild(card);
+                } else if (item.currentContainer === 'kot') {
+                    card.className += ' bg-sky-100 text-sky-800 border-sky-300';
+                    kotContainer.appendChild(card);
+                } else if (item.currentContainer === 'kok') {
+                    card.className += ' bg-pink-100 text-pink-800 border-pink-300';
+                    kokContainer.appendChild(card);
+                }
+            });
+        }
+
+        function sortCurrentCardTo(targetCategory) {
+            if (!sortingSelectedItemId) {
+                alert('โปรดคลิกเลือกคำศัพท์ในกล่องข้างบนก่อน แล้วค่อยคลิกเลือกกระจกครับ');
+                return;
+            }
+
+            const item = sortingItems.find(i => i.id === sortingSelectedItemId);
+            if (item) {
+                if (item.category === targetCategory) {
+                    // Correct placement
+                    item.currentContainer = targetCategory;
+                    sortingSelectedItemId = null;
+                    stars += 1;
+                    document.getElementById('star-count').textContent = stars;
+                    playChimeSound('success');
+                    renderSortingUI();
+                } else {
+                    // Wrong placement
+                    playChimeSound('wrong');
+                    alert(`คำว่า "${item.word}" ยังไม่ใช่หมวดนี้ ลองส่องกระจกแล้วสังเกตดูลิ้นอีกครั้งนะ!`);
+                }
+            }
+        }
+    </script>
+</body>
+</html>
